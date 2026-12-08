@@ -1,0 +1,9 @@
+data/
+bench/target/
+results/cols/
+results/*.log
+results/timing_input.bin
+results/timing_rust.csv
+__pycache__/
+.numba_cache/
+*.tmp
