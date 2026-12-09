@@ -7,3 +7,4 @@ results/timing_rust.csv
 __pycache__/
 .numba_cache/
 *.tmp
+data/opendata/
