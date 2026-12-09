@@ -30,6 +30,12 @@ fully sorted, and that minority is enough to save 27% of all the comparisons Pyt
 
 All four pre-registered hypotheses failed. The placebos passed.
 
+**Round 2** ([below](#round-2-does-it-hold-elsewhere-and-can-numpy-use-it-prereg_round2md))
+repeated the study on 2,152 government open-data datasets and tested a fix. The shape held (4
+of 6 predictions), but open data is much less sorted: 3.4% of columns against 10.5%. A one-pass
+"already sorted?" check makes numpy's stable argsort 3 to 6x faster on descending columns with
+ties, but it is not worth adding to plain value sorting.
+
 ## Data
 
 [GitTables 1M](https://zenodo.org/records/6517052) (Hulsebos et al. 2023), v0.0.6: about one
@@ -168,6 +174,101 @@ The winner map by sortedness and length is in [figures/winner_map.png](figures/w
     ipnsort detects.
 - **The Rust radix sort** checks its own output against a reference sort on every column.
 
+## Round 2: does it hold elsewhere, and can numpy use it? ([PREREG_ROUND2.md](PREREG_ROUND2.md))
+
+Round 1 had two weak spots. GitTables is dominated by a few big repositories, and the study
+found a problem without testing a fix. Round 2 was pre-registered and committed before any new
+data was downloaded. It has two parts.
+
+### Part A: replication on government open data
+
+**Data.** I drew 3,045 datasets at random from 142 Socrata open-data portals (cities, counties,
+states and agencies), at most 25 per portal, so that no publisher can dominate. Each was read
+as the CSV a person downloading it gets, first 20,000 rows only. 209 could not be read: 69
+portals no longer resolve, 50 have broken certificates, and the rest returned 404, 503 or 403,
+or (2) could not be parsed. That left 2,836 datasets; 2,152 of them, from 128 portals, had at
+least one eligible column. They held 28,924 distinct columns (5,560 key, 13,270 value, 10,094
+text). The largest portal holds 3.5% of the columns, against 22% for the largest repository in
+round 1.
+
+Every dataset counts equally, and the 95% intervals resample whole portals. Exact CPython 3.13
+comparison counts were taken on every column.
+
+![Round 2 against round 1](figures/round2_replication.png)
+
+| | Prediction | Round 2 | Verdict |
+|---|---|---|---|
+| Placebo | shuffled copies look random | 0% sorted, median S −0.0004, ratio 1.000 | **passes** |
+| P1 | key ≥ 2x value and ≥ 4x text, fully sorted share | 9.2% vs 1.0% vs 1.9%; 9.0x [5.6, 15.5] and 4.8x [3.3, 7.1] | **holds** |
+| P2 | 5% to 30% of columns fully sorted | 3.4% [2.7, 4.1] | **fails** |
+| P3 | median ratio ≥ 0.85 for 0.3 ≤ S < 0.85, ≤ 0.35 for S ≥ 0.95 | 0.83 [0.80, 0.85] and 0.18 | **fails** (first half) |
+| P4 | top 20% of columns carry ≥ 80% of savings | 95% [94, 96] | **holds** |
+| P5 | ≥ 5% of sorted columns are descending with ties | 10.6% [5.0, 17.1] | **holds** |
+| P6 | first column sorted ≥ 2x as often as others | 15.4% vs 1.7%, 9.3x [6.6, 13.1] | **holds** |
+
+**The shape replicates; the level does not.** Open data has the same structure: order lives in
+key columns and the first column, savings come from a few nearly sorted columns, and about one
+sorted column in ten runs backwards with ties. But much less of it is sorted. 3.4% of columns
+are fully sorted (1.6% per column), against 10.5% (14.7%) on GitHub. Key columns are sorted 9%
+of the time, against 27%. Across all columns Python's sort saves 22% of comparisons (dataset
+weights), against 27%.
+
+P3 failed narrowly, and in an interesting direction. Moderately ordered open-data columns save a
+little more than GitHub ones (median ratio 0.83 against 0.91), so partial order pays slightly
+more here. The cliff above S = 0.85 is the same in both.
+
+I did not predict the lower level and cannot pin down why. Two plausible causes are below in
+"Deviations". One is that a portal's CSV export may come in the portal's own row order, not the
+order the data was uploaded in. The other is that government tables are often appended event
+logs rather than tidy sorted lookups.
+
+### Part B: a one-pass "already sorted?" check
+
+Round 1 showed that real order is mostly the fully sorted kind, and that descending columns
+with ties defeat Timsort. The fix is the obvious one: before sorting, scan once to see whether
+the column is already non-decreasing or non-increasing. If it is, copy it, or reverse it while
+keeping ties in their original order for a stable sort. [`src/precheck.py`](src/precheck.py)
+does this in about 60 lines of Python and Numba. Its output matches numpy's exactly, including NaN
+placement, signed zeros and stable order among ties
+([`tests/test_precheck.py`](tests/test_precheck.py)).
+
+I timed it on every numeric column with at least 1,000 values: 8,742 from open data (the
+primary set) and the 4,229 from round 1 (secondary). Each figure is the median of 7 runs, on
+one laptop CPU, single-threaded.
+
+![Speed-up from the check](figures/round2_precheck.png)
+
+| | Prediction | Open data | Round-1 set |
+|---|---|---|---|
+| F1 (a) | check + quicksort ≥ 5x faster on fully sorted columns | 3.4x | 2.6x |
+| F1 (b) | ≤ 5% slower on unsorted columns | 2.2% slower | 7.1% slower |
+| F1 (c) | less total time than plain quicksort and plain stable | 1,812 vs 1,814 and 10,640 ms | 102 vs 160 and 392 ms |
+| **F1** | | **fails** on (a) | **fails** on (a), (b) |
+| F2 (a) | check + stable argsort ≥ 3x faster on descending-with-ties | 3.05x (17 columns) | 6.1x (1,584 columns) |
+| F2 (b) | ≤ 5% slower on unsorted columns | 0.3% slower | 1.7% slower |
+| **F2** | | **holds** | **holds** |
+
+**For sorting values, the check is not worth adding.** numpy's quicksort already copes well
+with sorted input, so the check wins 2.6 to 3.5x on the rare sorted column and costs a few
+percent everywhere else. On open data, where only 155 of 8,742 columns are sorted, total time
+barely moves (1,812 against 1,814 ms).
+
+**For stable argsort, it is worth adding where descending-with-ties columns are common.**
+Stable argsort is what pandas uses for stable and multi-key sorts. On the GitHub columns, 1,584
+of 4,229 are descending with ties; the check makes them 6.1x faster and cuts total stable
+argsort time by 34% (479 to 315 ms). On open data the same 3x gain holds, but only 17 columns
+qualify, so total time does not change. F2 passed on open data by a hair (3.05x against a 3x
+bar), on few columns.
+
+One thing I did not expect: the check makes stable argsort about 10% *slower* on ascending
+columns. numpy's Timsort already finishes an ascending column in one pass, so the check just
+adds a second. A version for a library should check only for descending order before a stable
+argsort. That is a post-hoc suggestion and has not been tested.
+
+Exploratory: pandas `sort_values` was 8 to 27x slower than the check plus `np.sort` on the same
+columns. That gap is pandas' own per-call overhead, not the check, so it says nothing about the
+fix.
+
 ## Deviations and things to know
 
 - **Interim numbers before the full run.** A dry run of `analyze.py` on about 1.5% of the
@@ -186,6 +287,25 @@ The winner map by sortedness and length is in [figures/winner_map.png](figures/w
 - **Timings are from one machine.** The comparison counts are exact and portable.
 - **Classification by name** misses some keys, for example `domainid` or a float `Created`
   column. The rule was fixed in advance and not tuned.
+- **Round 2, fetch order.** The first fetch went through the selection in catalogue order. I
+  stopped it after 100 datasets because one portal was returning 503s, and restarted it with
+  the same selection in shuffled order, then retried failures twice with fewer connections.
+  The measurements do not depend on order.
+- **Round 2, export order.** The Socrata CSV export is what a downloader gets, but its row
+  order is set by the portal and may differ from the order the data was uploaded in. This is
+  one candidate explanation for the lower sorted share.
+- **Round 2, 20,000-row cap.** A prefix of a sorted column is sorted, so the cap cannot create
+  false "unsorted" columns. It can make a mostly sorted column look fully sorted, if the
+  disorder is all near the end.
+- **Round 2, column padding.** Columns are read by pandas, so integer columns with blanks
+  become floats. This does not change their order.
+- **Round 2, partial runs.** `analyze2.py` and `figures2.py` were first run on partial data to
+  check that the code worked; the outputs were deleted unread. The only change between that
+  check and the full run silenced a divide-by-zero warning on bootstrap draws that lost every
+  portal of one class. The pandas panel was dropped from the timing figure after seeing
+  it, for the reason given above.
+- **D: drive.** Round-2 values for timing are kept in `data/opendata/` (about 200 MB) and are
+  not part of the repository.
 
 ## Run it
 
@@ -199,6 +319,14 @@ python src/timing.py          # H4, single-threaded on purpose
 python src/synthetic.py       # timing known-answer check
 python src/analyze.py         # writes results/summary.json
 python src/figures.py
+
+# round 2
+python src/opendata.py select     # draws the 3,045 datasets (seed 20261209)
+python src/opendata.py fetch 12   # streams and measures each one; rerun to retry failures
+python src/timing2.py round2      # Part B, single-threaded
+python src/timing2.py round1
+python src/analyze2.py            # writes results/summary_round2.json
+python src/figures2.py
 ```
 
 Python 3.13 with numpy, pandas, pyarrow, numba, scipy and matplotlib. Rust 1.97. The raw

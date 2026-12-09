@@ -8,3 +8,4 @@ __pycache__/
 .numba_cache/
 *.tmp
 data/opendata/
+results/opendata_cols/

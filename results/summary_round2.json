@@ -1,0 +1,240 @@
+{
+ "part_a": {
+  "columns_measured": 29542,
+  "columns_dedup": 28924,
+  "datasets": 2152,
+  "portals": 128,
+  "by_class": {
+   "value": 13270,
+   "text": 10094,
+   "key": 5560
+  },
+  "median_n": 2377.0,
+  "datasets_selected": 3045,
+  "placebo": {
+   "fully_sorted_share": {
+    "est": 0.0,
+    "lo": 0.0,
+    "hi": 0.0
+   },
+   "median_S": {
+    "est": -0.0004,
+    "lo": -0.0006,
+    "hi": -0.0002
+   },
+   "median_cmp_ratio": {
+    "est": 1.0,
+    "lo": 1.0,
+    "hi": 1.0
+   },
+   "pass": true
+  },
+  "P1": {
+   "fully_sorted_share": {
+    "key": {
+     "est": 0.0918,
+     "lo": 0.0691,
+     "hi": 0.1178
+    },
+    "value": {
+     "est": 0.0102,
+     "lo": 0.006,
+     "hi": 0.0149
+    },
+    "text": {
+     "est": 0.0192,
+     "lo": 0.0134,
+     "hi": 0.0253
+    }
+   },
+   "key_over_value": {
+    "est": 8.9788,
+    "lo": 5.64,
+    "hi": 15.5112
+   },
+   "key_over_text": {
+    "est": 4.7873,
+    "lo": 3.2561,
+    "hi": 7.1107
+   },
+   "pass": true
+  },
+  "P2": {
+   "fully_sorted_share": {
+    "est": 0.0337,
+    "lo": 0.0268,
+    "hi": 0.0414
+   },
+   "pass": false
+  },
+  "P3": {
+   "median_ratio_S_0.3_to_0.85": {
+    "est": 0.8304,
+    "lo": 0.803,
+    "hi": 0.8509
+   },
+   "n_mid": 4168,
+   "median_ratio_S_ge_0.95": {
+    "est": 0.1769,
+    "lo": 0.1681,
+    "hi": 0.1845
+   },
+   "n_top": 1833,
+   "pass": false
+  },
+  "P4": {
+   "top20_share_of_savings": {
+    "est": 0.9536,
+    "lo": 0.9423,
+    "hi": 0.9631
+   },
+   "pass": true,
+   "total_saving_weighted": 0.2182,
+   "total_saving_columns": 0.1764
+  },
+  "P5": {
+   "desc_ties_share_of_sorted": {
+    "est": 0.1058,
+    "lo": 0.0497,
+    "hi": 0.1706
+   },
+   "pass": true,
+   "sorted_kind_shares": {
+    "ascending": 0.8794,
+    "descending strict": 0.0148,
+    "descending with ties": 0.1058
+   }
+  },
+  "P6": {
+   "first_col_sorted": 0.1538,
+   "other_cols_sorted": 0.0166,
+   "ratio": {
+    "est": 9.2558,
+    "lo": 6.6376,
+    "hi": 13.0616
+   },
+   "pass": true
+  },
+  "column_level": {
+   "fully_sorted_share": 0.0158,
+   "fully_sorted_key": 0.0491,
+   "fully_sorted_value": 0.0068,
+   "fully_sorted_text": 0.0093,
+   "median_ratio_mid": 0.797,
+   "median_ratio_top": 0.173,
+   "median_ratio_all": 0.9868,
+   "desc_ties_share_of_sorted": 0.0897
+  },
+  "concentration": {
+   "top_portal": "internal-sandiegocounty.data.socrata.com",
+   "top_portal_share": 0.0348,
+   "top10_share": 0.2318
+  }
+ },
+ "part_b_round2": {
+  "columns": 8742,
+  "fully_sorted": 155,
+  "desc_ties": 17,
+  "F1": {
+   "median_speedup_sorted": 3.37,
+   "median_time_ratio_unsorted": 1.0216,
+   "sum_ms": {
+    "np_quick": 1814.34,
+    "np_stable": 10639.76,
+    "pre_quick": 1812.38
+   },
+   "pass": false
+  },
+  "F2": {
+   "median_speedup_desc_ties": 3.052,
+   "median_time_ratio_unsorted": 1.003,
+   "sum_ms": {
+    "np_argsort_stable": 12640.56,
+    "pre_argsort_stable": 12614.08
+   },
+   "pass": true
+  },
+  "exploratory": {
+   "median_speedup_by_kind": {
+    "ascending": {
+     "pre_quick_vs_quick": 3.532,
+     "pre_argsort_vs_argsort": 0.895,
+     "pandas_vs_pre_quick": 12.539,
+     "columns": 138
+    },
+    "descending with ties": {
+     "pre_quick_vs_quick": 1.548,
+     "pre_argsort_vs_argsort": 3.052,
+     "pandas_vs_pre_quick": 12.458,
+     "columns": 17
+    },
+    "not sorted": {
+     "pre_quick_vs_quick": 0.979,
+     "pre_argsort_vs_argsort": 0.997,
+     "pandas_vs_pre_quick": 7.749,
+     "columns": 8587
+    }
+   },
+   "sum_ms_pandas": {
+    "sort_values": 12126.61,
+    "sort_values_stable": 18733.16
+   }
+  }
+ },
+ "part_b_round1": {
+  "columns": 4229,
+  "fully_sorted": 2229,
+  "desc_ties": 1584,
+  "F1": {
+   "median_speedup_sorted": 2.625,
+   "median_time_ratio_unsorted": 1.0706,
+   "sum_ms": {
+    "np_quick": 160.14,
+    "np_stable": 392.44,
+    "pre_quick": 101.83
+   },
+   "pass": false
+  },
+  "F2": {
+   "median_speedup_desc_ties": 6.132,
+   "median_time_ratio_unsorted": 1.0172,
+   "sum_ms": {
+    "np_argsort_stable": 479.16,
+    "pre_argsort_stable": 315.04
+   },
+   "pass": true
+  },
+  "exploratory": {
+   "median_speedup_by_kind": {
+    "ascending": {
+     "pre_quick_vs_quick": 3.248,
+     "pre_argsort_vs_argsort": 0.902,
+     "pandas_vs_pre_quick": 14.981,
+     "columns": 637
+    },
+    "descending strict": {
+     "pre_quick_vs_quick": 1.958,
+     "pre_argsort_vs_argsort": 0.584,
+     "pandas_vs_pre_quick": 22.917,
+     "columns": 8
+    },
+    "descending with ties": {
+     "pre_quick_vs_quick": 2.445,
+     "pre_argsort_vs_argsort": 6.132,
+     "pandas_vs_pre_quick": 27.489,
+     "columns": 1584
+    },
+    "not sorted": {
+     "pre_quick_vs_quick": 0.934,
+     "pre_argsort_vs_argsort": 0.983,
+     "pandas_vs_pre_quick": 12.406,
+     "columns": 2000
+    }
+   },
+   "sum_ms_pandas": {
+    "sort_values": 1499.69,
+    "sort_values_stable": 1641.75
+   }
+  }
+ }
+}
