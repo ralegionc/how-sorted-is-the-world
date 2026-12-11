@@ -36,6 +36,12 @@ of 6 predictions), but open data is much less sorted: 3.4% of columns against 10
 "already sorted?" check makes numpy's stable argsort 3 to 6x faster on descending columns with
 ties, but it is not worth adding to plain value sorting.
 
+**Round 3** ([below](#round-3-why-is-open-data-less-sorted-prereg_round3md)) found and fixed a
+measurement error: US-format dates had been compared as text. Fixed, open-data date columns are
+4.7 times as often sorted, but the overall gap barely closes (4.0% against 10.6%). Column length
+does not explain it either: long GitHub columns are *more* often sorted, and long open-data
+columns less. The gap is in long tables.
+
 ## Data
 
 [GitTables 1M](https://zenodo.org/records/6517052) (Hulsebos et al. 2023), v0.0.6: about one
@@ -269,6 +275,80 @@ Exploratory: pandas `sort_values` was 8 to 27x slower than the check plus `np.so
 columns. That gap is pandas' own per-call overhead, not the check, so it says nothing about the
 fix.
 
+## Round 3: why is open data less sorted? ([PREREG_ROUND3.md](PREREG_ROUND3.md))
+
+Round 2 left a gap: 3.4% of open-data columns are fully sorted, against 10.5% on GitHub. A
+pilot before round 3 also found a measurement flaw in both earlier rounds. Socrata exports
+dates as text such as `08/30/2021 12:00:00 AM`, and the study measured them in string order,
+where `01/05/2022` comes before `12/01/2021`. A column in perfect time order could count as
+unsorted. Round 3 was pre-registered and committed before any of its measurements. It tests
+two explanations for the gap, and a narrower version of round 2's check.
+
+### Part A: dates and length
+
+Every string column in both rounds was run through a fixed date rule: at least 99% of values
+must parse under one format from a fixed list. Matching columns were measured in time order and
+classed as keys. Round 1's 417,056 string columns were re-read from the GitTables files.
+Round 2's 2,090 datasets with string columns were downloaded again; all 2,090 downloads
+succeeded. 1,935 string columns (15%) had changed in the hours since round 2. As pre-registered,
+they kept their round-2 measurement.
+
+| | Prediction | Result | Verdict |
+|---|---|---|---|
+| Placebo | shuffled copies look random, both rounds | 0% sorted; median S −0.0045 and −0.0004 | **passes** |
+| D1 | open data: dates in time order raise the sorted share ≥ 30% | 3.4% → 4.0%, ×1.19 [1.11, 1.29] | **fails** |
+| D2 | open-data date columns (non-ISO): sorted share ≥ 2x | 3.3% → 15.6%, ×4.7 [3.0, 9.4] | **holds** |
+| D3 | GitHub: sorted share changes < 10% | 10.5% → 10.6%, ×1.01 | **holds** |
+| L1 | matching GitHub's mix of length and class closes ≥ half the gap | closes 28% [14, 45] | **fails** |
+
+**Dates were a real error, but a small part of the gap.** 1,040 open-data columns parse as
+dates, almost all in US format. In time order they are 4.7 times as often fully sorted as in
+string order. On GitHub, 12,301 of the 16,234 date columns are ISO, which already sorts
+correctly as text, so the fix barely moves the total. Across all open-data columns the fix
+raises the sorted share from 3.4% to 4.0%, short of the predicted 30%.
+
+**Length does not explain the gap; it runs the other way on GitHub.** I expected long columns
+to be rarely sorted, because one value out of place spoils the whole column, and open-data
+columns are long (median 2,377 values against 81). That holds for open data: the sorted share
+falls from 6 to 8% for the shortest columns to 2% for those over 4,096 values. On GitHub it
+rises, from 9% to 19%. Long GitHub CSVs are probably often machine-written logs and series,
+which come out in order; I did not test this. Giving open data GitHub's mix of lengths and classes lifts it only from 4.0% to
+5.9%, and giving GitHub open data's mix would push GitHub *up*, to 21%.
+
+So the gap is mostly in long tables. Short tables are sorted at similar rates in both sources
+(9% against 6 to 8%). Long
+GitHub tables are often sorted, and long government tables rarely are. Why, I can only guess:
+government exports are often database dumps whose row order is set by the database, not by
+whoever wrote the data. That is a hypothesis for a later round, not a finding.
+
+![Sorted share by length](figures/round3_length.png)
+
+### Part B: checking only for backwards order
+
+Round 2's check cost about 10% on ascending columns, and I guessed that the cause was a wasted
+scan. The narrower check stops at the first increase, so on ascending input it reads two values
+and hands over to numpy.
+
+| | Prediction | GitHub columns | Open-data columns | Verdict |
+|---|---|---|---|---|
+| G1 | ascending columns: ≤ 2% slower than plain | 16% slower | 11% slower | **fails** |
+| G2 | descending with ties: ≥ 3x faster (GitHub) | 7.6x (1,584 columns) | 3.7x (17) | **holds** |
+| G3 | unsorted columns: ≤ 2% slower | 2.0% slower | 0.2% slower | **holds** |
+
+**My round-2 explanation was wrong.** The extra time on ascending columns is a fixed 1 to 2
+microseconds per call, and it does not grow with column length. It is the cost of calling
+through Python and Numba. numpy's Timsort finishes an ascending column of 1,000 to 4,000 values
+in about 11 microseconds, so a fixed cost that small still shows up as 10 to 16%. The narrower
+check did not help. On GitHub's ascending columns it was worse than round 2's check (1.16 against
+1.08), because round 2's check skips numpy entirely when the column is ascending. Written in C
+inside numpy, either check would cost a few nanoseconds; that is my reading, not something I
+tested.
+
+The useful part holds: on descending columns with ties, a check before stable argsort makes it
+7.6 times faster, and cuts total stable-argsort time on the GitHub columns by 36%.
+
+![The descending-only check](figures/round3_check.png)
+
 ## Deviations and things to know
 
 - **Interim numbers before the full run.** A dry run of `analyze.py` on about 1.5% of the
@@ -304,6 +384,16 @@ fix.
   check and the full run silenced a divide-by-zero warning on bootstrap draws that lost every
   portal of one class. The pandas panel was dropped from the timing figure after seeing
   it, for the reason given above.
+- **Round 3, changed data.** 1,935 of 12,747 open-data string columns changed between the
+  round-2 and round-3 downloads, 332 of them date columns. As pre-registered they kept their
+  round-2 measurement. A sensitivity run that uses the new download for them gives the same D1
+  result (×1.20 instead of ×1.19; `results/round3_sensitivity.json`).
+- **Round 3, earlier rounds' numbers.** The round-1 and round-2 sections above keep their
+  original string-order measurement of dates, as registered. Round 3's corrected shares are
+  10.6% (GitHub) and 4.0% (open data).
+- **Round 3, pilot.** Before the pre-registration I fetched 3 datasets to check the API and
+  the date format, and counted columns by length in both rounds (no sortedness). Both are
+  listed in PREREG_ROUND3.md.
 - **D: drive.** Round-2 values for timing are kept in `data/opendata/` (about 200 MB) and are
   not part of the repository.
 
@@ -327,6 +417,14 @@ python src/timing2.py round2      # Part B, single-threaded
 python src/timing2.py round1
 python src/analyze2.py            # writes results/summary_round2.json
 python src/figures2.py
+
+# round 3
+python src/timing3.py round2      # Part B, single-threaded, before anything else runs
+python src/timing3.py round1
+python src/dates_r1.py 6          # re-reads round-1 string columns, about 40 min
+python src/dates_r2.py 8          # downloads round-2 datasets again, about 1.5 h
+python src/analyze3.py            # writes results/summary_round3.json
+python src/figures3.py
 ```
 
 Python 3.13 with numpy, pandas, pyarrow, numba, scipy and matplotlib. Rust 1.97. The raw

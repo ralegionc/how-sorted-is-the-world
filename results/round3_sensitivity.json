@@ -1,0 +1,15 @@
+{
+ "parsed": 1372,
+ "share_after": {
+  "est": 0.0405,
+  "lo": 0.0323,
+  "hi": 0.0491
+ },
+ "after_over_before": {
+  "est": 1.1998,
+  "lo": 1.1197,
+  "hi": 1.2961
+ },
+ "changed_that_parse": 332,
+ "changed": 1935
+}

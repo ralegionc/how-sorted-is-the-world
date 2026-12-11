@@ -9,3 +9,5 @@ __pycache__/
 *.tmp
 data/opendata/
 results/opendata_cols/
+results/r3_r1/
+results/r3_r2/

@@ -63,3 +63,19 @@ def argsort_stable(a):
     if d == -1:
         return _stable_reverse_index(a)
     return np.argsort(a, kind="stable")
+
+
+@numba.njit(cache=True)
+def is_non_increasing(a):
+    """Round 3 (PREREG_ROUND3.md, Part B): stops at the first increase. NaN fails."""
+    for i in range(a.size - 1):
+        if not (a[i] >= a[i + 1]):
+            return False
+    return True
+
+
+def argsort_stable_desc(a):
+    """Same result as np.argsort(a, kind="stable"); only the non-increasing case is special-cased."""
+    if a.size > 1 and is_non_increasing(a):
+        return _stable_reverse_index(a)
+    return np.argsort(a, kind="stable")
