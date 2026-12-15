@@ -400,6 +400,7 @@ The useful part holds: on descending columns with ties, a check before stable ar
 ## Run it
 
 ```
+pip install -r requirements.txt
 python src/download.py        # 16 GB from Zenodo, 8 connections (each is capped near 0.85 MB/s)
 python -m pytest tests        # known-answer checks
 python src/scan.py 8          # measures every column, about 50 min on 8 cores
